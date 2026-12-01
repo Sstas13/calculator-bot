@@ -2,13 +2,15 @@ import asyncio
 from aiogram import Bot, Dispatcher, F
 from aiogram.types import Message
 
-from calculator import Calculator, cache
+from calculator import Calculator
+from database import init_db, get_from_cache, save_to_cache
 
 BOT_TOKEN = "9022886859:AAFAu7Nf6p9HqOHrYvO5L9tAvSTSMAr_xBA"
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 calc = Calculator()
+init_db()
 
 
 @dp.message(F.text == "/start")
@@ -70,10 +72,12 @@ async def handle_calculation(message: Message):
         key = (operation, min(num1, num2), max(num1, num2))
     else:
         key = (operation, num1, num2)
-    
-    # Проверяем кэш
-    if key in cache:
-        calc.result = cache[key]
+
+    # Ищем в базе данных
+    cached_result = get_from_cache(operation, num1, num2)
+
+    if cached_result is not None:
+        calc.result = cached_result
         from_cache = True
     else:
         # Вычисляем
@@ -86,7 +90,8 @@ async def handle_calculation(message: Message):
                 calc.multiply(num1, num2)
             case "/":
                 calc.divide(num1, num2)
-        cache[key] = calc.result
+        # Сохраняем в базу данных
+        save_to_cache(operation, num1, num2, calc.result)
     
     # Отправляем ответ
     cache_status = "Да ✅" if from_cache else "Нет ❌"
